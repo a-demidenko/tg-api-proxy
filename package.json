@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Cloudflare Worker — proxy requests to Telegram Bot API",
+  "license": "MIT",
   "engines": {
     "node": ">=22.0.0"
   },

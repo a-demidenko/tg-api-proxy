@@ -1,34 +1,61 @@
-# tg-api-proxy
+<div align="center">
+
+# 🛰 tg-api-proxy
+
+**Telegram Bot API через Cloudflare — в 17 строк**
+
+Замените `api.telegram.org` на адрес воркера — и боты работают там, где Telegram заблокирован.
+
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
+[![Telegram Bot API](https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?logo=telegram&logoColor=white)](https://core.telegram.org/bots/api)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · **Русский**
 
-Маленький [Cloudflare Worker](https://developers.cloudflare.com/workers/), который пересылает запросы в
-[Telegram Bot API](https://core.telegram.org/bots/api). Бот, скрипт или мониторинг стучится в ваш воркер вместо
-`api.telegram.org`. Пригодится там, где Telegram заблокирован сетью, а Cloudflare — нет.
+</div>
+
+---
 
 ```
-ваш сервер ──► https://tg-api-proxy.<ваш-поддомен>.workers.dev/bot<TOKEN>/sendMessage
-                       │  кромка Cloudflare
-                       ▼
-                https://api.telegram.org/bot<TOKEN>/sendMessage
+ваш сервер ──►  https://tg-api-proxy.<your-subdomain>.workers.dev/bot<TOKEN>/sendMessage
+                                   │  Cloudflare
+                                   ▼
+                 https://api.telegram.org/bot<TOKEN>/sendMessage
 ```
 
-- **Один файл, без зависимостей** — [`worker.js`](worker.js) короче 20 строк.
-- **Прозрачный** — путь, параметры, метод, заголовки и тело уходят как есть; ответ Telegram возвращается без изменений.
-- **Бесплатный** — с запасом укладывается в тариф Workers Free.
+- **Прозрачный** — путь, параметры, метод, заголовки и тело проходят как есть; ответ Telegram возвращается без изменений.
+- **Крошечный** — один файл [`worker.js`](worker.js), без зависимостей.
+- **Бесплатный** — с запасом укладывается в Workers Free.
 
-## Как работает
+## Как пользоваться
+
+Меняете хост, остальное оставляете:
+
+```bash
+curl -sS "https://tg-api-proxy.<your-subdomain>.workers.dev/bot$BOT_TOKEN/sendMessage" \
+  -d chat_id="$CHAT_ID" -d text="Привет из-за стены"
+```
+
+| Программа | Куда вписать адрес воркера |
+|---|---|
+| Python `requests` | `f"{API}/bot{token}/sendMessage"` |
+| python-telegram-bot | `Application.builder().base_url(f"{API}/bot")` |
+| aiogram 3 | `AiohttpSession(api=TelegramAPIServer.from_base(API))` |
+| Uptime Kuma | уведомление Telegram → *Telegram Server URL* |
+| acme.sh | `TELEGRAM_BOT_URLBASE` |
+
+## Как устроен
 
 ```js
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    url.hostname = 'api.telegram.org'; // тот же путь и параметры, другой хост
+    url.hostname = 'api.telegram.org'; // тот же путь и параметры, новый хост
     url.protocol = 'https:';
     url.port = '';
 
     const headers = new Headers(request.headers);
-    headers.delete('host'); // правильный Host поставит fetch()
+    headers.delete('host'); // правильный поставит fetch()
 
     return fetch(url.toString(), {
       method: request.method,
@@ -39,84 +66,63 @@ export default {
 };
 ```
 
-## Как пользоваться
-
-Замените `https://api.telegram.org` на адрес воркера. Остальное не меняется.
-
-```bash
-curl -s "https://tg-api-proxy.<ваш-поддомен>.workers.dev/bot$BOT_TOKEN/sendMessage" \
-  -d chat_id="$CHAT_ID" -d text="Привет из-за стены"
-```
-
-```python
-import requests
-
-API = "https://tg-api-proxy.<ваш-поддомен>.workers.dev"
-requests.post(f"{API}/bot{token}/sendMessage", data={"chat_id": chat_id, "text": "Привет"})
-```
-
-Во многих программах адрес API настраивается:
-
-| Программа | Настройка |
-|---|---|
-| Uptime Kuma | уведомление Telegram → *Telegram Server URL* |
-| acme.sh | `TELEGRAM_BOT_URLBASE` |
-| python-telegram-bot | `Application.builder().base_url(f"{API}/bot")` |
-| aiogram | `TelegramAPIServer.from_base(API)` |
-
-## Выкладка
-
-Выберите **один** способ. Wrangler и GitHub Actions читают [`wrangler.toml`](wrangler.toml) — впишите туда свой
-`account_id` (или удалите строку, и Wrangler спросит сам).
+## Выкладка — три способа
 
 | | Как | Когда удобно |
 |---|---|---|
-| **1. Wrangler** | `npx wrangler deploy` со своей машины | первая выкладка, быстрая правка |
-| **2. GitHub Actions** | push в `main` → workflow запускает `wrangler deploy` | способ этого репозитория |
-| **3. Workers Builds** | Cloudflare сам забирает репозиторий при push | без секретов в GitHub |
-| **4. Редактор в панели** | вставить `worker.js` в браузере | разово, без инструментов |
+| **1. Wrangler** | одна команда со своей машины | первая выкладка, быстрая правка |
+| **2. GitHub Actions** | `git push` в `main` | обычная работа — способ этого репозитория |
+| **3. Панель Cloudflare** | вставить код в браузере | под рукой нет инструментов |
 
-### 1. Wrangler (командная строка)
+### 1. Wrangler
+
+Нужен Node.js 22+. Сначала впишите свой `account_id` в [`wrangler.toml`](wrangler.toml) или удалите строку —
+Wrangler спросит сам.
 
 ```bash
-npm install
-npx wrangler login     # один раз откроет браузер
+git clone https://github.com/a-demidenko/tg-api-proxy.git
+cd tg-api-proxy
+npm ci
+npx wrangler login     # один раз, откроет браузер
 npx wrangler deploy    # выведет адрес workers.dev
-npx wrangler dev       # локальный запуск на http://localhost:8787
 ```
 
-### 2. GitHub Actions (настроено здесь)
+Локальный запуск: `npx wrangler dev` → `http://localhost:8787`.
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) выкладывает воркер при push в `main`, если изменились
-`worker.js`, `wrangler.toml` или `package*.json`. Коммиты только с документацией воркер не трогают. Запустить
-вручную: *Actions → Deploy to Cloudflare Workers → Run workflow*.
+### 2. GitHub Actions
+
+[`deploy.yml`](.github/workflows/deploy.yml) запускает `wrangler deploy` при каждом push в `main`, который меняет
+`worker.js`, `wrangler.toml`, `package.json` или `package-lock.json`. Коммиты только с документацией воркер не трогают.
 
 Один раз настроить:
 1. Cloudflare → *My Profile → API Tokens → Create Token* → шаблон **Edit Cloudflare Workers**.
 2. GitHub → *Settings → Secrets and variables → Actions* → секрет `CLOUDFLARE_API_TOKEN`.
 
-### 3. Workers Builds (Git-интеграция Cloudflare)
+Дальше просто `git push`. Вручную: *Actions → Deploy to Cloudflare Workers → Run workflow*.
 
-Панель Cloudflare → *Workers & Pages* → ваш воркер → *Settings → Builds → Connect* → выбрать репозиторий.
-Дальше Cloudflare сам собирает и выкладывает при каждом push. Не включайте вместе с GitHub Actions — выкладка
-пойдёт дважды.
+### 3. Панель Cloudflare
 
-### 4. Редактор в панели
+Cloudflare → *Workers & Pages → Create* → шаблон *Hello World* → *Edit code* → вставить [`worker.js`](worker.js) →
+*Deploy*. Если воркер уже есть — открыть его → *Edit code*.
 
-*Workers & Pages → Create* → воркер из шаблона *Hello World* → *Edit code* → вставить `worker.js` → *Deploy*.
-Быстро, но код теперь живёт только в панели: следующая выкладка из Git его перезапишет.
+Следующая выкладка из Git правку в панели перезапишет — перенесите её в репозиторий.
+
+> [!TIP]
+> Cloudflare умеет и сам забирать репозиторий: воркер → *Settings → Builds → Connect*. Это **замена** GitHub
+> Actions, а не дополнение — иначе каждый push выкладывается дважды.
 
 ## Что важно знать
 
-- **Прокси открытый.** Кто узнал адрес, может слать через него со своим токеном бота, и эти вызовы съедают вашу
-  квоту. Адрес своего воркера не публикуйте.
-- **Квота.** Workers Free — 100 000 запросов в сутки на аккаунт (общие для всех воркеров), сброс в 00:00 UTC.
-  Дальше воркер до сброса отвечает всем ошибкой 1027.
-- **Не опрашивайте `getUpdates` через прокси.** Каждый опрос — запрос; забытый поллер съедает суточную квоту за
-  часы. Прокси — для *отправки*. Получать обновления — вебхуком (Telegram сам стучится на ваш сервер) или опросом
-  с машины, которой Telegram доступен напрямую.
-- **Токен бота проходит через Cloudflare.** TLS заканчивается на кромке Cloudflare, воркер видит токен. Воркер его
-  не пишет и не хранит; журналы Workers Logs можно не включать.
+> [!WARNING]
+> **Прокси открытый.** Кто узнал адрес, может слать через него со своим ботом, и эти вызовы съедают вашу квоту.
+> Не публикуйте адрес.
+
+- 📊 **Квота.** Workers Free — 100 000 запросов в сутки на аккаунт (на все воркеры вместе), сброс в 00:00 UTC.
+  Дальше до сброса воркер отвечает ошибкой 1027.
+- 🔁 **Не опрашивайте `getUpdates` через прокси.** Каждый опрос — запрос; забытый поллер сжигает суточную квоту за
+  часы. Прокси — для отправки; получать обновления — вебхуком или с машины, которой Telegram доступен напрямую.
+- 🔑 **Токен бота проходит через Cloudflare.** TLS-соединение завершается там, поэтому воркер видит токен. Он его
+  не пишет и не хранит.
 
 ## Лицензия
 

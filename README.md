@@ -1,21 +1,48 @@
-# tg-api-proxy
+<div align="center">
+
+# 🛰 tg-api-proxy
+
+**Telegram Bot API through Cloudflare — in 17 lines**
+
+Swap `api.telegram.org` for your Worker URL and your bots keep working where Telegram is blocked.
+
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
+[![Telegram Bot API](https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?logo=telegram&logoColor=white)](https://core.telegram.org/bots/api)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
 
-A tiny [Cloudflare Worker](https://developers.cloudflare.com/workers/) that forwards requests to the
-[Telegram Bot API](https://core.telegram.org/bots/api). Point any bot, script or monitoring tool at your Worker
-instead of `api.telegram.org` — useful where Telegram is blocked by the network, but Cloudflare is not.
+</div>
+
+---
 
 ```
-your server ──► https://tg-api-proxy.<your-subdomain>.workers.dev/bot<TOKEN>/sendMessage
-                       │  Cloudflare edge
-                       ▼
-                https://api.telegram.org/bot<TOKEN>/sendMessage
+your server ──►  https://tg-api-proxy.<your-subdomain>.workers.dev/bot<TOKEN>/sendMessage
+                                   │  Cloudflare
+                                   ▼
+                 https://api.telegram.org/bot<TOKEN>/sendMessage
 ```
 
-- **One file, no dependencies** — [`worker.js`](worker.js) is under 20 lines.
-- **Transparent** — path, query, method, headers and body pass through as is; Telegram's reply comes back unchanged.
-- **Free** — fits easily into the Workers Free plan.
+- **Transparent** — path, query, method, headers and body go through untouched; Telegram's reply comes back as is.
+- **Tiny** — one file, [`worker.js`](worker.js), no dependencies.
+- **Free** — fits easily into Workers Free.
+
+## Use it
+
+Replace the host, keep everything else:
+
+```bash
+curl -sS "https://tg-api-proxy.<your-subdomain>.workers.dev/bot$BOT_TOKEN/sendMessage" \
+  -d chat_id="$CHAT_ID" -d text="Hello from behind the wall"
+```
+
+| Tool | Where to put the Worker URL |
+|---|---|
+| Python `requests` | `f"{API}/bot{token}/sendMessage"` |
+| python-telegram-bot | `Application.builder().base_url(f"{API}/bot")` |
+| aiogram 3 | `AiohttpSession(api=TelegramAPIServer.from_base(API))` |
+| Uptime Kuma | Telegram notification → *Telegram Server URL* |
+| acme.sh | `TELEGRAM_BOT_URLBASE` |
 
 ## How it works
 
@@ -23,12 +50,12 @@ your server ──► https://tg-api-proxy.<your-subdomain>.workers.dev/bot<TOKE
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    url.hostname = 'api.telegram.org'; // same path and query, different host
+    url.hostname = 'api.telegram.org'; // same path and query, new host
     url.protocol = 'https:';
     url.port = '';
 
     const headers = new Headers(request.headers);
-    headers.delete('host'); // let fetch() set the right Host
+    headers.delete('host'); // fetch() sets the right one
 
     return fetch(url.toString(), {
       method: request.method,
@@ -39,83 +66,64 @@ export default {
 };
 ```
 
-## Usage
-
-Replace `https://api.telegram.org` with your Worker URL. Everything else stays the same.
-
-```bash
-curl -s "https://tg-api-proxy.<your-subdomain>.workers.dev/bot$BOT_TOKEN/sendMessage" \
-  -d chat_id="$CHAT_ID" -d text="Hello from behind the wall"
-```
-
-```python
-import requests
-
-API = "https://tg-api-proxy.<your-subdomain>.workers.dev"
-requests.post(f"{API}/bot{token}/sendMessage", data={"chat_id": chat_id, "text": "Hello"})
-```
-
-Many tools let you change the API base URL:
-
-| Tool | Setting |
-|---|---|
-| Uptime Kuma | Telegram notification → *Telegram Server URL* |
-| acme.sh | `TELEGRAM_BOT_URLBASE` |
-| python-telegram-bot | `Application.builder().base_url(f"{API}/bot")` |
-| aiogram | `TelegramAPIServer.from_base(API)` |
-
-## Deploy
-
-Pick **one** way. Wrangler and GitHub Actions read [`wrangler.toml`](wrangler.toml) —
-set your own `account_id` there (or delete the line and Wrangler will ask).
+## Deploy — three ways
 
 | | How | Good for |
 |---|---|---|
-| **1. Wrangler** | `npx wrangler deploy` from your machine | first deploy, quick fixes |
-| **2. GitHub Actions** | push to `main` → workflow runs `wrangler deploy` | this repository's default |
-| **3. Workers Builds** | Cloudflare dashboard pulls the repo on push | no secrets in GitHub |
-| **4. Dashboard editor** | paste `worker.js` in the browser | one-off, no tools at all |
+| **1. Wrangler** | one command from your machine | first deploy, quick fixes |
+| **2. GitHub Actions** | `git push` to `main` | everyday changes — this repo's default |
+| **3. Dashboard** | paste the code in the browser | no tools at hand |
 
-### 1. Wrangler (CLI)
+### 1. Wrangler
+
+Needs Node.js 22+. Set your own `account_id` in [`wrangler.toml`](wrangler.toml) first, or delete the line and
+Wrangler will ask.
 
 ```bash
-npm install
-npx wrangler login     # opens a browser once
-npx wrangler deploy    # prints the workers.dev URL
-npx wrangler dev       # local run on http://localhost:8787
+git clone https://github.com/a-demidenko/tg-api-proxy.git
+cd tg-api-proxy
+npm ci
+npx wrangler login     # once, opens a browser
+npx wrangler deploy    # prints your workers.dev URL
 ```
 
-### 2. GitHub Actions (set up here)
+Local run: `npx wrangler dev` → `http://localhost:8787`.
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys on every push to `main` that changes
-`worker.js`, `wrangler.toml` or `package*.json`. Docs-only commits do not redeploy. You can also run it by hand:
-*Actions → Deploy to Cloudflare Workers → Run workflow*.
+### 2. GitHub Actions
+
+[`deploy.yml`](.github/workflows/deploy.yml) runs `wrangler deploy` on every push to `main` that changes
+`worker.js`, `wrangler.toml`, `package.json` or `package-lock.json`. Docs-only commits do not redeploy.
 
 One-time setup:
 1. Cloudflare → *My Profile → API Tokens → Create Token* → template **Edit Cloudflare Workers**.
 2. GitHub → *Settings → Secrets and variables → Actions* → new secret `CLOUDFLARE_API_TOKEN`.
 
-### 3. Workers Builds (Cloudflare Git integration)
+Then just `git push`. Manual run: *Actions → Deploy to Cloudflare Workers → Run workflow*.
 
-Cloudflare dashboard → *Workers & Pages* → your Worker → *Settings → Builds → Connect* → choose the repository.
-Cloudflare then builds and deploys on every push. Do not combine it with GitHub Actions — you will deploy twice.
+### 3. Dashboard
 
-### 4. Dashboard editor
+Cloudflare → *Workers & Pages → Create* → *Hello World* template → *Edit code* → paste [`worker.js`](worker.js) →
+*Deploy*. For an existing Worker: open it → *Edit code*.
 
-*Workers & Pages → Create* → a Worker from the *Hello World* template → *Edit code* → paste `worker.js` → *Deploy*.
-Quick, but the code now lives only in the dashboard: the next deploy from Git overwrites it.
+The next deploy from Git overwrites dashboard edits — copy the change back into the repository.
 
-## Things to know
+> [!TIP]
+> Cloudflare can also pull the repository itself: Worker → *Settings → Builds → Connect*. Use it **instead of**
+> GitHub Actions, not together — otherwise every push deploys twice.
 
-- **The proxy is open.** Anyone who learns the URL can use it with their own bot token, and their calls count
-  against your quota. Do not publish your Worker URL.
-- **Quota.** Workers Free gives 100,000 requests per day per account (shared by all Workers), reset at 00:00 UTC.
-  After that the Worker returns error 1027 for everyone until the reset.
-- **Do not long-poll `getUpdates` through the proxy.** Each poll is a request; a forgotten poller eats the daily
-  quota in hours. The proxy is meant for *sending*. To receive updates, use a webhook (Telegram calls your
-  server directly) or poll from a machine that can reach Telegram itself.
-- **Your bot token passes through Cloudflare.** TLS ends at the Cloudflare edge, so the token is visible to the
-  Worker. The Worker does not log or store it; keep Workers Logs off if you prefer.
+## Good to know
+
+> [!WARNING]
+> **The proxy is open.** Anyone who learns the URL can use it with their own bot, and their calls count against
+> your quota. Keep the URL private.
+
+- 📊 **Quota.** Workers Free gives 100,000 requests per day per account (all Workers together), reset at
+  00:00 UTC. After that the Worker answers error 1027 until the reset.
+- 🔁 **Don't long-poll `getUpdates` through it.** Every poll is a request — a forgotten poller burns the daily quota
+  in hours. Use the proxy for sending; receive updates with a webhook or from a machine that reaches Telegram
+  directly.
+- 🔑 **Your bot token passes through Cloudflare.** TLS ends there, so the Worker sees it. It does not log or store
+  it.
 
 ## License
 

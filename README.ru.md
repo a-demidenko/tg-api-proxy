@@ -70,11 +70,27 @@ export default {
 
 | | Как | Когда удобно |
 |---|---|---|
-| **1. Wrangler** | одна команда со своей машины | первая выкладка, быстрая правка |
-| **2. GitHub Actions** | `git push` в `main` | обычная работа — способ этого репозитория |
-| **3. Панель Cloudflare** | вставить код в браузере | под рукой нет инструментов |
+| **1. Скопировать и вставить** | вставить код в панели Cloudflare | самый быстрый старт, без инструментов |
+| **2. Wrangler** | одна команда со своей машины | работа из терминала |
+| **3. GitHub Actions** | `git push` в `main` | обычная работа — способ этого репозитория |
 
-### 1. Wrangler
+### 1. Скопировать и вставить в панели
+
+1. Cloudflare → *Workers & Pages → Create* → шаблон *Hello World* → имя `tg-api-proxy` → *Deploy*.
+
+   <img src="docs/images/dashboard-1-create.webp" width="720" alt="Создание приложения: Start with Hello World">
+   <img src="docs/images/dashboard-2-hello-world.webp" width="720" alt="Deploy Hello World: имя воркера и Deploy">
+
+2. *Edit code* → заменить всё содержимым [`worker.js`](worker.js) → *Deploy*.
+
+   <img src="docs/images/dashboard-3-edit-code.webp" width="720" alt="Edit code: вставить worker.js и Deploy">
+
+3. Адрес — на странице воркера: `https://tg-api-proxy.<your-subdomain>.workers.dev`.
+
+Обновить готовый воркер: открыть его → *Edit code* → вставить → *Deploy*. Следующая выкладка из Git правку в
+панели перезапишет — перенесите её в репозиторий.
+
+### 2. Wrangler
 
 Нужен Node.js 22+. Сначала впишите свой `account_id` в [`wrangler.toml`](wrangler.toml) или удалите строку —
 Wrangler спросит сам.
@@ -89,7 +105,7 @@ npx wrangler deploy    # выведет адрес workers.dev
 
 Локальный запуск: `npx wrangler dev` → `http://localhost:8787`.
 
-### 2. GitHub Actions
+### 3. GitHub Actions
 
 [`deploy.yml`](.github/workflows/deploy.yml) запускает `wrangler deploy` при каждом push в `main`, который меняет
 `worker.js`, `wrangler.toml`, `package.json` или `package-lock.json`. Коммиты только с документацией воркер не трогают.
@@ -99,13 +115,6 @@ npx wrangler deploy    # выведет адрес workers.dev
 2. GitHub → *Settings → Secrets and variables → Actions* → секрет `CLOUDFLARE_API_TOKEN`.
 
 Дальше просто `git push`. Вручную: *Actions → Deploy to Cloudflare Workers → Run workflow*.
-
-### 3. Панель Cloudflare
-
-Cloudflare → *Workers & Pages → Create* → шаблон *Hello World* → *Edit code* → вставить [`worker.js`](worker.js) →
-*Deploy*. Если воркер уже есть — открыть его → *Edit code*.
-
-Следующая выкладка из Git правку в панели перезапишет — перенесите её в репозиторий.
 
 > [!TIP]
 > Cloudflare умеет и сам забирать репозиторий: воркер → *Settings → Builds → Connect*. Это **замена** GitHub

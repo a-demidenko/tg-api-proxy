@@ -23,9 +23,33 @@
                  https://api.telegram.org/bot<TOKEN>/sendMessage
 ```
 
+- 🌍 **任何服务器都可以**，只要你所在的网络能访问它，并且它位于封锁范围之外：普通的 nginx 配合
+  `proxy_pass` 就能做到同样的事。Cloudflare 的优点是免费，而且不需要自己的服务器。
 - **透明** —— 路径、参数、方法、请求头和请求体原样转发；Telegram 的响应原样返回。
 - **极小** —— 只有一个文件 [`worker.js`](worker.js)，没有依赖。
 - **免费** —— Workers 免费套餐绰绰有余。
+
+<details>
+<summary>在自己的服务器上搭建同样的代理（nginx）</summary>
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name tg.example.com;
+    ssl_certificate     /etc/ssl/tg.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/tg.example.com/privkey.pem;
+
+    client_max_body_size 50m;            # sendDocument / sendPhoto 的上传文件
+
+    location / {
+        proxy_pass https://api.telegram.org;
+        proxy_set_header Host api.telegram.org;
+        proxy_ssl_server_name on;        # api.telegram.org 的 SNI
+    }
+}
+```
+
+</details>
 
 ## 使用方法
 

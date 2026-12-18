@@ -23,9 +23,33 @@
                  https://api.telegram.org/bot<TOKEN>/sendMessage
 ```
 
+- 🌍 **Подойдёт любой сервер**, который доступен из вашей локации и стоит вне контура блокировок: обычный nginx с
+  `proxy_pass` делает то же самое. Cloudflare удобен тем, что бесплатен и свой сервер не нужен.
 - **Прозрачный** — путь, параметры, метод, заголовки и тело проходят как есть; ответ Telegram возвращается без изменений.
 - **Крошечный** — один файл [`worker.js`](worker.js), без зависимостей.
 - **Бесплатный** — с запасом укладывается в Workers Free.
+
+<details>
+<summary>Тот же прокси на своём сервере (nginx)</summary>
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name tg.example.com;
+    ssl_certificate     /etc/ssl/tg.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/tg.example.com/privkey.pem;
+
+    client_max_body_size 50m;            # файлы для sendDocument / sendPhoto
+
+    location / {
+        proxy_pass https://api.telegram.org;
+        proxy_set_header Host api.telegram.org;
+        proxy_ssl_server_name on;        # SNI для api.telegram.org
+    }
+}
+```
+
+</details>
 
 ## Как пользоваться
 

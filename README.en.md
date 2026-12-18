@@ -23,9 +23,33 @@ your server ──►  https://tg-api-proxy.<your-subdomain>.workers.dev/bot<TOK
                  https://api.telegram.org/bot<TOKEN>/sendMessage
 ```
 
+- 🌍 **Any server works** if it is reachable from your location and sits outside the blocking perimeter: plain nginx
+  with `proxy_pass` does the same job. Cloudflare is just the easy option — free, and no server of your own.
 - **Transparent** — path, query, method, headers and body go through untouched; Telegram's reply comes back as is.
 - **Tiny** — one file, [`worker.js`](worker.js), no dependencies.
 - **Free** — fits easily into Workers Free.
+
+<details>
+<summary>The same proxy on your own server (nginx)</summary>
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name tg.example.com;
+    ssl_certificate     /etc/ssl/tg.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/tg.example.com/privkey.pem;
+
+    client_max_body_size 50m;            # uploads for sendDocument / sendPhoto
+
+    location / {
+        proxy_pass https://api.telegram.org;
+        proxy_set_header Host api.telegram.org;
+        proxy_ssl_server_name on;        # SNI for api.telegram.org
+    }
+}
+```
+
+</details>
 
 ## Use it
 

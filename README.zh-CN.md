@@ -1,6 +1,6 @@
 <div align="center">
 
-# tg-api-proxy
+<img src="docs/images/banner.webp" alt="tg-api-proxy" width="100%">
 
 基于 Cloudflare Workers 的 Telegram Bot API 透明代理。
 

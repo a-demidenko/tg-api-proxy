@@ -1,6 +1,6 @@
 <div align="center">
 
-# tg-api-proxy
+<img src="docs/images/banner.webp" alt="tg-api-proxy" width="100%">
 
 A transparent proxy to the Telegram Bot API on Cloudflare Workers.
 

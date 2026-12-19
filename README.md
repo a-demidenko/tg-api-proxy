@@ -1,6 +1,6 @@
 <div align="center">
 
-# tg-api-proxy
+<img src="docs/images/banner.webp" alt="tg-api-proxy" width="100%">
 
 Прозрачный прокси к Telegram Bot API на Cloudflare Workers.
 
